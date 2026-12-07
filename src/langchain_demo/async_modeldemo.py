@@ -1,15 +1,18 @@
 import asyncio
 
-from langchain.chat_models import init_chat_model
+from langchain_demo.my_llm import deepseek_llm
 
-from env_utils import *
 
-deepseek_llm = init_chat_model(
-    model="deepseek-chat",
-    model_provider="deepseek",
-    api_key=DEEPSEEK_API_KEY,
-    base_url=DEEPSEEK_BASE_URL,
-)
+# from langchain_demo.env_utils import DEEPSEEK_API_KEY, DEEPSEEK_BASE_URL
+#
+# # from env_utils import *
+#
+# deepseek_llm = init_chat_model(
+#     model="deepseek-chat",
+#     model_provider="deepseek",
+#     api_key=DEEPSEEK_API_KEY,
+#     base_url=DEEPSEEK_BASE_URL,
+# )
 
 async def demo_async_invoke():
     print('=====演示一步ainvoke的异步')

@@ -347,3 +347,154 @@ print(st.values.get("origin"), st.values.get("destination"),
 | 边界 | 这是**短期记忆**（单 thread）；跨会话/跨用户的长期记忆要用第 5 章的 `store` |
 
 **一句话总结**：自定义记忆状态就是把 `AgentState` 从"只有 `messages` 一个抽屉"扩展成"多个抽屉"，用来存用户画像、任务槽位、会话配置、权限、计数这类**必须跨轮准确记住、又不该混在对话正文里**的业务数据；它管理的是"一次运行中节点间流动的共享数据 + 每步快照持久化"，所以在你的 MySQL 里表现为 `checkpoint_blobs` 多出 `channel='hobby'` 这样的行；但务必记住**状态里有 ≠ 模型能看见**，要让模型用上这些字段，得通过 middleware 注入 system prompt 或让工具读 state。
+
+---
+
+# LangChain / LangGraph 记忆机制笔记
+
+在 LangChain 生态里，记忆（Memory）通常按**作用范围**分为两类：短期记忆和长期记忆。现在官方主推的 Agent 框架是 **LangGraph**，记忆机制也主要围绕它来讲。LangChain 早期那套 `ConversationBufferMemory` 等 `Memory` 类已逐步弃用，不建议作为新项目起点。
+
+---
+
+## 一、短期记忆（Short-term Memory）
+
+**定义**：单个会话 / 线程（thread）内的上下文，本质是**对话历史 + 当前图状态**。会话结束或切换 thread 后就不需要保留。
+
+### 实现方式
+
+#### 1. 状态 + Checkpointer（LangGraph 推荐）
+
+LangGraph 的图有一个 `State`，短期记忆就是把 state 按 `thread_id` 持久化：
+
+```python
+from langgraph.checkpoint.memory import MemorySaver
+from langgraph.graph import StateGraph, MessagesState
+
+builder = StateGraph(MessagesState)
+# ... 添加节点和边
+graph = builder.compile(checkpointer=MemorySaver())
+
+config = {"configurable": {"thread_id": "user-123"}}
+graph.invoke({"messages": [("user", "你好")]}, config)
+# 同一 thread_id 再次调用，自动带上历史
+```
+
+**常用 checkpointer**
+
+| Checkpointer | 适用场景 |
+| --- | --- |
+| `MemorySaver` | 内存，开发调试用 |
+| `SqliteSaver` | 本地 / 单机持久化 |
+| `PostgresSaver` | 生产环境持久化 |
+
+**能力**
+
+- 支持按 thread 恢复
+- 支持时间旅行（回放某个 checkpoint）
+
+#### 2. 消息裁剪 / 摘要
+
+上下文不能无限增长，常见策略：
+
+- **滑动窗口**：只保留最近 N 条消息
+- **Token 裁剪**：用 `trim_messages` 按 token 数截断
+- **摘要压缩**：超过阈值时调用 LLM 把旧消息总结成一段
+
+```python
+from langchain_core.messages import trim_messages
+
+trimmer = trim_messages(max_tokens=2000, strategy="last", token_counter=model)
+```
+
+#### 3. 旧版方式（了解即可）
+
+`RunnableWithMessageHistory` + `ChatMessageHistory`，或已弃用的 `ConversationBufferMemory`、`ConversationSummaryMemory` 等。
+
+---
+
+## 二、长期记忆（Long-term Memory）
+
+**定义**：**跨会话、跨线程**持久化的信息，比如用户偏好、历史事实、经验总结。需要显式读写，不会自动进入上下文。
+
+### 分类（借鉴认知科学）
+
+| 类型 | 含义 | 例子 |
+| --- | --- | --- |
+| 语义记忆 | 事实 / 知识 | "用户是后端工程师" |
+| 情景记忆 | 过往经历 | "上次我们讨论过 Spring Boot" |
+| 程序记忆 | 规则 / 提示 / 技能 | "回复用户时用中文、简洁" |
+
+### 实现方式：LangGraph Store
+
+Store 是跨 thread 的 key-value 存储，支持命名空间和向量检索：
+
+```python
+from langgraph.store.memory import InMemoryStore
+from langgraph.store.postgres import PostgresStore
+
+store = InMemoryStore()          # 生产用 PostgresStore
+
+# 写入
+store.put(("users", "user-123"), "profile", {"name": "张三", "lang": "zh"})
+
+# 读取
+item = store.get(("users", "user-123"), "profile")
+```
+
+在节点里通过 `store` 参数访问：
+
+```python
+def remember(state, config, store):
+    store.put(("users",), config["configurable"]["user_id"], {"pref": "..."})
+```
+
+### 语义检索
+
+Store 可配置 embedding，实现按相似度搜索记忆：
+
+```python
+store = InMemoryStore(index={"embed": embeddings, "dims": 1536})
+
+store.search(("users", "user-123"), query="用户喜欢什么语言")
+```
+
+### 写入与检索策略
+
+**写入时机**
+
+- **Hot path**：对话中由 Agent 主动调用工具写记忆，实时但增加延迟
+- **Background**：对话结束后异步提取、总结、写入，更省时
+
+**检索时机**
+
+- 每次调用前根据当前输入做相似度检索，把相关记忆注入 prompt
+- 或用工具让 Agent 自己决定何时 `search_memory`
+
+**去重与更新**
+
+- 同一事实多次写入需合并 / 覆盖，避免记忆膨胀
+
+> LangChain 还提供了 **LangMem SDK**，封装了记忆提取、更新、检索的常见模式，可作为上层工具。
+
+---
+
+## 三、两者对比
+
+| 维度 | 短期记忆 | 长期记忆 |
+| --- | --- | --- |
+| 范围 | 单 thread / 会话 | 跨 thread、跨会话 |
+| 存储 | Checkpointer（state） | Store（KV + 向量） |
+| 生命周期 | 会话级，可丢弃 | 长期持久 |
+| 是否自动进上下文 | 是（作为 state） | 否，需检索注入 |
+| 典型内容 | 对话消息、中间结果 | 用户画像、事实、经验 |
+| 容量管理 | 裁剪、摘要 | 去重、合并、检索 |
+
+---
+
+## 四、实践建议
+
+1. **短期记忆用 checkpointer + 消息裁剪**，控制 token 成本；
+2. **长期记忆只在必要时引入**，否则会增加复杂度和延迟；
+3. 长期记忆优先存**稳定、可复用**的信息（偏好、事实），不要什么都存；
+4. 生产环境用 `PostgresSaver` + `PostgresStore`，避免内存方案丢数据；
+5. 记忆写入最好**异步 / 后台**做，避免拖慢主对话。 

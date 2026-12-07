@@ -49,4 +49,15 @@ python -m pip install aiomysql==0.3.2 asyncmy==0.2.11
 https://cloud.fynote.com/share/d/jA0JAHWpQ#4-4-2---beforemodel%E4%B8%AD%E9%97%B4%E4%BB%B6%E6%93%8D%E4%BD%9C%E7%9F%AD%E6%9C%9F%E8%AE%B0%E5%BF%86_69
 4.4.2. @before_model中间件操作短期记忆
 
+``state和context区别``
 
+| 维度 | **`state`（AgentState）** | **`context`（Context）** |
+|------|--------------------------|-------------------------|
+| 本质 | **可变**：每次对话都会变化 | **不可变**：一次 invoke 内不变 |
+| 生命周期 | 跨多次 invoke（配 checkpointer） | **单次 invoke**（下次要重新传） |
+| 存储 | 交给 checkpointer（InMemory / MySQL） | 只存在当前运行时内存 |
+| 能否被 LLM 看到 | ❌ **不自动**（要 middleware 注入 prompt） | ❌ 不自动（同上） |
+| 谁读谁写 | 工具/中间件**读写**（`Command(update=...)`） | 工具/中间件**只读**（`runtime.context.xxx`） |
+| 典型用途 | 短期记忆：`product_name`、`tool_call_count`、`messages` | 环境/配置：租户ID、用户权限、语言、debug 开关 |
+| 传给谁 | `{"messages": [...], "product_name": "华为"}` | `context=MyContext(tenant_id="t1")` |
+| 类比 | 会话变量（session） | 请求头（request headers） |

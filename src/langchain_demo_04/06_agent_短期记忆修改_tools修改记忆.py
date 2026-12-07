@@ -9,6 +9,7 @@ from demo.out_resp import analyze_state
 from langchain_demo.my_llm import deepseek_llm
 
 
+# 自定义记忆状态
 class CustomerState(AgentState):
     """自定义记忆状态"""
     user_name: str = ""
@@ -60,9 +61,10 @@ agent = create_agent(
     state_schema=CustomerState,
     checkpointer=InMemorySaver(),
 )
-
+# 创建一个会话配置
 config = {"configurable": {"thread_id": "sessions_002"}}
 
+# 第一次调用
 resp = agent.invoke({
     "messages": [{
         "role": "user",
@@ -73,7 +75,7 @@ resp = agent.invoke({
 
 print("AI回复",resp["messages"][-1].content)
 
-
+# 第二次调用
 resp = agent.invoke({
     "messages": [{
         "role": "user",

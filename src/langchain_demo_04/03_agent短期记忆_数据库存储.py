@@ -25,8 +25,8 @@ def get_user_info(name: str) -> str:
     return f"姓名{name}，年龄{info['age']}，爱好{info['hobby']}"
 
 
-# 配置mysql连接
-DB_URI = "mysql+pymysql://root:root@127.0.0.1:33306/langchain_db?charset=utf8mb4"
+# 配置mysql连接  tunnel
+DB_URI = "mysql+pymysql://root:root@127.0.0.1:13306/langchain_db?charset=utf8mb4"
 
 # 生产环境配置
 with PyMySQLSaver.from_conn_string(DB_URI) as checkpointer:
