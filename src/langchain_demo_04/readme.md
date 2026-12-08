@@ -61,3 +61,18 @@ https://cloud.fynote.com/share/d/jA0JAHWpQ#4-4-2---beforemodel%E4%B8%AD%E9%97%B4
 | 典型用途 | 短期记忆：`product_name`、`tool_call_count`、`messages` | 环境/配置：租户ID、用户权限、语言、debug 开关 |
 | 传给谁 | `{"messages": [...], "product_name": "华为"}` | `context=MyContext(tenant_id="t1")` |
 | 类比 | 会话变量（session） | 请求头（request headers） |
+
+
+# 5.4. 短期记忆和长期记忆区别总结
+
+如下是短期记忆和长期记忆区别：
+
+| 对比维度 | 短期记忆（Short-term Memory） | 长期记忆（Long-term Memory） |
+| :--- | :--- | :--- |
+| **作用域** | 线程/会话范围记忆（Thread-scoped）。与单个会话线程（thread_id）绑定。 | 跨线程/会话记忆。存储在自定义命名空间（namespace）中，可被多个线程共享。 |
+| **核心目的** | 保证单次对话的连贯性和上下文感知。 | 实现跨对话的个性化、知识积累和持续学习。 |
+| **主要存储内容** | 对话的原始历史（messages列表）以及当前会话的状态数据。 | 从交互中提炼的结构化知识（如用户事实、行为经验、优化规则）。 |
+| **管理组件** | 检查点（Checkpointer），如 InMemorySaver、PyMySQLSaver。 | 存储（Store），如 InMemoryStore、PostgresStore。 |
+| **生命周期** | 随线程的创建而开始，随线程的销毁（或超时清理）而结束。 | 独立于任何特定线程，除非被显式删除，否则永久或长期存在。 |
+| **访问方式** | 自动管理。Agent的状态在每个步骤后自动持久化到检查点，并在下次恢复。 | 手动控制。必须在工具（Tool）或自定义逻辑中，通过代码显式地调用 `store.put()` 或 `store.get()`。 |
+| **典型应用场景** | 维持聊天上下文，让Agent记得用户在当前对话中刚说过的话。 | 记住用户的身份、偏好、历史行为。 |

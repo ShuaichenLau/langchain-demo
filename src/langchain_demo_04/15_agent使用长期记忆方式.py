@@ -41,3 +41,11 @@ store.put(
 print(" 更新记忆")
 memory = store.get(namespace, "fruit")
 print(memory)
+
+
+# 命名空间（namespace）格式为元组格式，建议包含用户ID和上下文特征，这样的层级化命名空间可以更好隔离数据、避免命名空间冲突。
+# 键（key）：在命名空间中唯一的一个key，store中put对应key的值后，后续再put相同的key的值，会覆盖当前key的值。
+# 键（key）对应的value的值是一个字典结构，该字典中 k,v 内容由用户定义。
+# store.put 方法可以传入命名空间（元组类型）、key（字符串类型）、value（字典类型）三个参数。
+# store.get方法可以指定namespace和key参数获取对应的value值；store.search方法可以指定namespace参数获取该命名空间中所有的value。
+
