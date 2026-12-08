@@ -229,3 +229,10 @@ with(
                         message.pretty_print()
         except Exception as e:
             print(f"调用过程中发生错误: {str(e)}")
+
+# 给我查询订单 order001 信息
+# 给我推荐一些商品
+# 我喜欢 苹果电脑 尤其是 mac pro
+# 查询我的信息
+# 我还喜欢 索尼的xm5耳机
+# 给我推荐一些商品
