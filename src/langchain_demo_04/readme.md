@@ -76,3 +76,13 @@ https://cloud.fynote.com/share/d/jA0JAHWpQ#4-4-2---beforemodel%E4%B8%AD%E9%97%B4
 | **生命周期** | 随线程的创建而开始，随线程的销毁（或超时清理）而结束。 | 独立于任何特定线程，除非被显式删除，否则永久或长期存在。 |
 | **访问方式** | 自动管理。Agent的状态在每个步骤后自动持久化到检查点，并在下次恢复。 | 手动控制。必须在工具（Tool）或自定义逻辑中，通过代码显式地调用 `store.put()` 或 `store.get()`。 |
 | **典型应用场景** | 维持聊天上下文，让Agent记得用户在当前对话中刚说过的话。 | 记住用户的身份、偏好、历史行为。 |
+
+
+
+```sql
+
+drop database langchain_db;
+CREATE DATABASE IF NOT EXISTS `langchain_db`
+    DEFAULT CHARACTER SET utf8mb4
+    DEFAULT COLLATE utf8mb4_bin;
+```

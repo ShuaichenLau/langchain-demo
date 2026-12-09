@@ -168,7 +168,8 @@ def hangle_tool_errors(request, handler):
         )
 
 
-DB_URI = "mysql+pymysql://root:root@127.0.0.1:13306/langchain_db?charset=utf8mb4"
+# DB_URI = "mysql+pymysql://root:root@127.0.0.1:13306/langchain_db?charset=utf8mb4"
+DB_URI = "mysql+pymysql://root:root@127.0.0.1:33306/langchain_db?charset=utf8mb4"
 
 with(
     PyMySQLSaver.from_conn_string(DB_URI) as checkpointer,
