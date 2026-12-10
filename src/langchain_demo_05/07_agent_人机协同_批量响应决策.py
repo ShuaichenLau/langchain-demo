@@ -8,13 +8,19 @@ from langgraph.types import Command
 
 from langchain_demo.my_llm import zenmux_gemini_llm
 
-
 # https://cloud.fynote.com/share/d/HzIbcRwz#6-4-2-5--%E6%89%B9%E9%87%8F%E5%93%8D%E5%BA%94%E5%86%B3%E7%AD%96_79
 
 # 每个工具中断都需要一个独立的决策，且决策的顺序必须与中断请求中的操作顺序一致。
 
 
 # 模拟用户报告订单服务故障，Agent调用多个工具进行重启订单服务、发送通知到运维群、更新重试配置操作。该案例中Agent在一次响应中调用多个工具，全部触发 HITL 中断，人工逐个审批后，通过一一对应的决策列表恢复执行。
+
+# 别名 → 规范决策值的映射（可按需扩充）
+DECISION_ALIASES = {
+    "approve": "approve", "a": "approve", "yes": "approve", "y": "approve", "ok": "approve",
+    "reject": "reject", "r": "reject", "no": "reject", "n": "reject",
+    "edit": "edit", "e": "edit",
+}
 
 
 @tool
@@ -132,37 +138,38 @@ if resp.interrupts:
         # =====================================================================
         print(f"人工确认 对每个操作逐一作出决策")
 
-        decisions = []
-        for i, req in enumerate(action_requests):
-            print(f"正在确认的操作 {i + 1}: {req['name']} *********")
-            print(f"参数: {req['args']}")
-            allowed = review_configs[i]['allowed_decisions']
-            while True:
-                d = input("请输入决策 (approve/reject): {'/'.join(allowed)} ").strip().lower()
-                if d in allowed:
-                    break
-                print(f"无效决策,该操作只允许:{allowed}")
+    decisions = []
+    for i, req in enumerate(action_requests):
+        print(f"正在确认的操作 {i + 1}: {req['name']} *********")
+        print(f"参数: {req['args']}")
+        allowed = review_configs[i]['allowed_decisions']
+        while True:
+            d = input(f"请输入决策 ({'/'.join(allowed)}): ").strip().lower()
+            d = DECISION_ALIASES.get(d)  #归一化
+            if d is not None and d in allowed:
+                break
+            print(f"无效决策,该操作只允许:{allowed}")
 
-            if d == "approve":
-                decisions.append({"type": "approve"})
-                print(f"已经批准 工具将按照原有参数执行")
-            elif d == "reject":
-                reason = input("请输入拒绝的理由").strip()
-                if not reason:
-                    print("人工拒绝了该操作")
-                decisions.append({"type": "reject", "message": reason})
-                print(f"已经拒绝，理由: {reason}")
-        print(f"所有操作的决策结果: {decisions}")
-        # =====================================================================
-        # 5. 恢复执行：将决策列表传给 Command(resume=...)
-        # =====================================================================
+        if d == "approve":
+            decisions.append({"type": "approve"})
+            print(f"已经批准 工具将按照原有参数执行")
+        elif d == "reject":
+            reason = input("请输入拒绝的理由").strip()
+            if not reason:
+                print("人工拒绝了该操作")
+            decisions.append({"type": "reject", "message": reason})
+            print(f"已经拒绝，理由: {reason}")
+    print(f"所有操作的决策结果: {decisions}")
+    # =====================================================================
+    # 5. 恢复执行：将决策列表传给 Command(resume=...)
+    # =====================================================================
 
-        result = agent.invoke(
-            Command(resume={"decisions": decisions}),
-            config=config,
-            version="v2"
-        )
-        print("恢复执行结果:", {result.value["messages"][-1].content})
+    result = agent.invoke(
+        Command(resume={"decisions": decisions}),
+        config=config,
+        version="v2"
+    )
+    print("恢复执行结果:", {result.value["messages"][-1].content})
 
 else:
     print(f"未触发中断，resp:", {resp.value["messages"][-1].content})
