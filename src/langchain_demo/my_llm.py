@@ -66,3 +66,9 @@ zenmux_gemini_llm = ChatDeepSeek(
     api_base=ZENMUX_BASE_URL,
     model="google/gemini-3.8-flash",
 )
+
+zenmux_chatgpt_llm = ChatDeepSeek(
+    api_key=ZENMUX_API_KEY,
+    api_base=ZENMUX_BASE_URL,
+    model="openai/gpt-5.5",
+)
