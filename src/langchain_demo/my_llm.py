@@ -9,6 +9,8 @@ try:
         ZHIPUAI_API_KEY,
         ZENMUX_API_KEY,
         ZENMUX_BASE_URL,
+        OPENROUTER_API_KEY,
+        OPENROUTER_BASE_URL,
     )
 except ImportError:
     # 当 my_llm.py 作为顶层模块运行时（脚本在 langchain_demo 目录内），用裸导入
@@ -19,6 +21,8 @@ except ImportError:
         ZHIPUAI_API_KEY,
         ZENMUX_API_KEY,
         ZENMUX_BASE_URL,
+        OPENROUTER_API_KEY,
+        OPENROUTER_BASE_URL,
     )
 
 deepseek_llm = ChatDeepSeek(
@@ -60,15 +64,30 @@ zhipu_llm = ChatDeepSeek(
     model="glm-5.3-flash",
 )
 
-
 zenmux_gemini_llm = ChatDeepSeek(
     api_key=ZENMUX_API_KEY,
     api_base=ZENMUX_BASE_URL,
     model="google/gemini-3.8-flash",
 )
 
-zenmux_chatgpt_llm = ChatDeepSeek(
+zenmux_claude_llm = ChatDeepSeek(
     api_key=ZENMUX_API_KEY,
     api_base=ZENMUX_BASE_URL,
-    model="openai/gpt-5.5",
+    model="anthropic/claude-opus-5.5",
 )
+
+
+minimax_m3_1_flash_llm = ChatDeepSeek(
+    api_key=OPENROUTER_API_KEY,
+    api_base=OPENROUTER_BASE_URL,
+    model="minimax/minimax-m3.1-flash",
+)
+
+
+deepseek_v4_1_flash_1017 = ChatDeepSeek(
+    api_key=OPENROUTER_API_KEY,
+    api_base=OPENROUTER_BASE_URL,
+    model="deepseek/deepseek-v4.1-flash-1017",
+)
+
+

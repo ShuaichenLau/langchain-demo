@@ -6,7 +6,7 @@ from langchain_core.tools import tool
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
 
-from langchain_demo.my_llm import zenmux_gemini_llm, zenmux_chatgpt_llm
+from langchain_demo.my_llm import zenmux_claude_llm
 
 # https://cloud.fynote.com/share/d/HzIbcRwz#6-4-2-5--%E6%89%B9%E9%87%8F%E5%93%8D%E5%BA%94%E5%86%B3%E7%AD%96_79
 
@@ -71,7 +71,7 @@ def query_service_status(service_name: str) -> str:
 
 agent = create_agent(
     # model=deepseek_llm,
-    model=zenmux_chatgpt_llm,
+    model=zenmux_claude_llm,
     # model=zenmux_gemini_llm,
     tools=[restart_service, send_notification, update_config, query_service_status],
     checkpointer=InMemorySaver(),
@@ -112,7 +112,7 @@ resp = agent.invoke(
         {"role": "user", "content": "prod环境中的订单服务(order_service)处理订单时出现服务故障，要求同时执行三个操作: "
                                     "1. 重启订单服务, "
                                     "2. 发送通知到运维群, "
-                                    "3. 更新重试配置,回退环境到grey"
+                                    "3. 更新active配置为grey,回退环境到grey"
          }
     ]},
     config=config,
