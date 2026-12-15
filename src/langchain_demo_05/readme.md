@@ -11,6 +11,65 @@ HITL 的典型适用场景包括：
 | **需要人工输入** | 工具本身是占位符，需要真人回答 | 询问用户确认信息、征求用户意见 |
 
 
+6.6. HITL生命周期
+HITL 中间件的完整执行生命周期可以分为五个阶段：
+
+1.模型调用：Agent调用LLM生成响应，模型返回的内容可能包含工具调用。
+2.HumanInTheLoopMiddleware中间件拦截：该中间件中在after_model钩子中检查模型响应，如果存在需要审批的工具调用，则构建一个HITLRequest对象，其中包含操作列表（action_requests）和审批配置（review_configs）。
+3.发出中断：调用interrupt()函数，Agent 执行暂停，当前图状态通过检查点持久化保存。
+4.等待决策：Agent 进入等待状态，直到外部通过Command(resume=...)传入人工决策。
+5.恢复执行：收到HITLResponse后，中间件根据决策类型执行不同操作：
+    approve：原样执行工具调用。
+    edit：使用修改后的参数执行工具调用。
+    reject：不执行工具，合成一个带有反馈消息的ToolMessage返回给模型。
+    respond：不执行工具，将人工回复直接作为ToolMessage返回给模型。
+
+整个生命周期中，中间件从不需要关心"谁来审批"以及"审批流程怎么走"——只负责发出中断信号并处理结果。实际的审批流程（如通过 Web 界面、命令行工具）完全由外部系统实现，这与 LangChain Middleware 的解耦设计理念一脉相承
+
+
+6.7. 自定义HITL
+HumanInTheLoopMiddleware 的核心逻辑是"工具名匹配 → 触发中断"，它的审批条件是静态的，即：某个工具要么每次都中断，要么永远不中断。现实业务中，审批条件往往是动态的，如：数据操作工具exec_sql中，select查询放行，update/delete/drop操作中断，这种场景中静态的审批不再适合，这时候需要根据工具参数的值来动态决定是否审批时，就需要自定义 HITL。
+自定义HITL中需要使用after_model中间件，因为该中间件运行在 LLM 输出工具调用之后、工具执行之前，这正是 HITL 拦截的正确位置，在该中间件中实现自定义HITL的逻辑，步骤如下：
+1.从state中提取工具调用信息。after_model中间件中自带state参数，该参数中可以获取调用工具相关信息，以便判断是否需要进行中断。
+2.编写动态审批条件。当获取到AIMessage中要调用需要人工介入的工具时，根据业务规则来判断是否需要中断。
+3.调用interrupt()发出中断并处理返回值。interrupt() 是LangGraph 的原语，调用后图执行暂停，外部通过 Command(resume=...) 恢复。传入的参数格式决定恢复后拿到什么。例如：
+
+```python
+
+review_result = interrupt({
+    "action_requests": [{
+        "name": 工具名称,
+        "args": 工具参数,
+        "description": 工具中断描述,
+    }],
+    "review_configs": [{
+        "action_name": 工具名称,
+        "allowed_decisions": ["approve", "reject"],
+    }],
+})
+# interrupt() 停在这里，等外部调用 Command(resume={...})
+# 恢复后 review_result = {"decisions": [{"type": "approve"}]}
+
+decision = review_result["decisions"][0]
+
+```
+
+### 4. 根据决策类型返回不同结果
+
+在 after_model 中间件中根据不同的决策类型返回不同的值来控制工具是否执行。
+
+| 决策类型 | 返回值 | 效果 |
+| --- | --- | --- |
+| **approve** | `return None` | 工具按原参数正常执行 |
+| **reject** | `return {"messages": [ToolMessage(...)]}` | 工具不执行，合成一条反馈消息给模型 |
+| **edit** | `return None` + 修改 `tool_call["args"]` | 工具以修改后的参数执行 |
+| **respond** | `return {"messages": [ToolMessage(...)]}` | 工具不执行，人工回复作为工具结果 |
+
+
+
+
+
+
 ```shell
 
 conda activate langchain_v1.2
@@ -68,3 +127,8 @@ python -c "from fastmcp import FastMCP; print('✅ fastmcp')"
 :: 4. 依赖健康
 pip check
 ```
+
+
+
+
+
