@@ -2,7 +2,8 @@
 
 一个用于学习 **Python 基础** 与 **LangChain / LangGraph Agent 开发** 的实践型代码仓库。
 所有示例都可以直接运行，按目录循序渐进：从 Python 语法、进阶特性（装饰器、协程、网络编程、多进程/多线程），
-到 LangChain 的模型调用、结构化输出、工具定义、Agent 构建、流式输出与短期记忆。
+到 LangChain 的模型调用、结构化输出、工具定义、Agent 构建、流式输出、记忆与上下文管理、
+人机协同（HITL）。
 
 ---
 
@@ -21,7 +22,11 @@ src/
 ├── langchain_demo_02/   # Agent 构建：静态/动态 Agent、提示词、三种工具定义方式、错误处理
 ├── langchain_demo_03/   # Agent 运行：异步调用与流式输出（values/updates/messages/tasks/
 │                        #             debug/checkpoints/custom 各种模式）
-└── langchain_demo_04/   # Agent 短期记忆：内存存储、数据库存储、自定义状态、工具读写记忆
+├── langchain_demo_04/   # Agent 记忆与上下文：短期/长期记忆、中间件读写、上下文
+│                        #   截断/删除/摘要/自定义策略、电商客服助手综合案例
+├── langchain_demo_05/   # 人机协同 HITL：approve/reject/edit/respond 四种决策、
+│                        #   批量决策、流式处理、自定义 HITL（after_model + interrupt）
+└── mcp_demo_01/         # MCP（模型上下文协议）、Guardrails、Runtime 等章节学习笔记
 ```
 
 每个 `langchain_demo_0X` 目录下都附有对应的 `readme.md`，记录了该阶段的知识点与学习笔记。
@@ -38,7 +43,9 @@ src/
 | 4 | `langchain_demo_01` | Pydantic / TypedDict / JSON Schema 结构化输出、工具调用、输出解析器 |
 | 5 | `langchain_demo_02` | Agent 的创建与工具定义（`@tool`、Pydantic、JSON Schema）、错误处理策略 |
 | 6 | `langchain_demo_03` | `ainvoke` 异步、`stream` 流式输出与多种 stream mode |
-| 7 | `langchain_demo_04` | 短期记忆（checkpointer）、内存 / MySQL 持久化、自定义状态与记忆读写 |
+| 7 | `langchain_demo_04` | 短期记忆（checkpointer）、内存 / MySQL 持久化、中间件读写记忆、state 与 context 区别、超长上下文处理（截断/删除/摘要/自定义策略）、长期记忆 |
+| 8 | `langchain_demo_05` | 人机协同 HITL：中断/恢复、四种决策类型、批量决策、流式处理、自定义 HITL |
+| 9 | `mcp_demo_01` | MCP 模型上下文协议、Guardrails 安全护栏、Runtime 与 Agent 上下文（学习笔记） |
 
 ---
 
@@ -56,16 +63,20 @@ source .venv/bin/activate
 ```
 
 > 也可以使用 conda（笔记中使用的环境名：`langchain_v1.2`）。
+> 完整依赖清单见 `src/langchain_demo_05/readme_env_langchain_v1.2_baseline.txt`。
 
 ### 2. 安装依赖
 
 ```bash
-pip install langchain langchain-core langchain-community langgraph \
+pip install "langchain==1.3.2" "langgraph==1.2.2" "langgraph-prebuilt==1.1.0" \
+            "langchain-core==1.4.0" \
             langchain-deepseek langchain-openai python-dotenv pymysql
+
+# 数据库检查点 / 长期记忆（可选）
+pip install langgraph-checkpoint-mysql pymysql cryptography
 ```
 
-> 不同示例用到的依赖略有差异，按需安装即可；数据库示例还需要
-> `langgraph-checkpoint-mysql`、`cryptography` 等。
+> 不同示例用到的依赖略有差异，按需安装即可。
 
 ### 3. 配置环境变量
 
@@ -83,19 +94,34 @@ ZHIPUAI_BASE_URL=https://open.bigmodel.cn/api/paas/v4
 # ZenMux（OpenAI 兼容网关）
 ZENMUX_API_KEY=your_zenmux_api_key
 ZENMUX_BASE_URL=https://zenmux.ai/api/v1
+
+# OpenRouter（聚合网关）
+OPENROUTER_API_KEY=your_openrouter_api_key
+OPENROUTER_BASE_URL=https://openrouter.ai/api/v1
 ```
 
 > ⚠️ `.env` 中保存的是私密凭据，请勿提交到 Git 仓库。
 
 环境变量统一由 `src/langchain_demo/env_utils.py` 加载并导出，各示例通过
-`my_llm.py` 中的 `deepseek_llm` / `deepseek_pro_llm` 等实例直接使用。
+`my_llm.py` 中的模型实例直接使用，目前预置：
+
+| 实例 | 模型 / 提供方 |
+| --- | --- |
+| `deepseek_llm` | DeepSeek `deepseek-flash` |
+| `deepseek_pro_llm` | DeepSeek `deepseek-v4-pro` |
+| `deepseek_llm_no_think` | `deepseek-flash`，关闭思维链 |
+| `zhipu_llm` | 智谱 `glm-5.3-flash` |
+| `zenmux_gemini_llm` | ZenMux `google/gemini-3.8-flash` |
+| `zenmux_claude_llm` | ZenMux `anthropic/claude-opus-5.5` |
+| `minimax_m3_1_flash_llm` | OpenRouter `minimax/minimax-m3.1-flash` |
+| `deepseek_v4_1_flash_1017` | OpenRouter `deepseek/deepseek-v4.1-flash-1017` |
 
 ### 4. 数据库（可选）
 
-`mysql/database_db.py` 与 `langchain_demo_04` 的数据库记忆示例依赖本地 MySQL：
+`mysql/database_db.py` 与 `langchain_demo_04` 的数据库记忆 / 长期记忆示例依赖本地 MySQL：
 
 ```python
-DB_CONFIG = dict(host="127.0.0.1", port=3306, user="root",
+DB_CONFIG = dict(host="127.0.0.1", port=33306, user="root",
                  password="***", database="mall", charset="utf8mb4")
 ```
 
@@ -121,8 +147,13 @@ python langchain_demo_02/01_静态模型构建Agent.py
 # 流式输出
 python langchain_demo_03/02_agent流式输出及模式.py
 
-# Agent 短期记忆
+# Agent 短期记忆 / 长期记忆
 python langchain_demo_04/01_agent短期记忆.py
+python langchain_demo_04/16_agent使用内存存储长期记忆.py
+
+# 人机协同 HITL
+python langchain_demo_05/01_agent_人机协同.py
+python langchain_demo_05/10_agent_自定义HITL.py
 ```
 
 部分示例包含网络请求或数据库访问，运行前请确认网络可用、数据库已启动。
@@ -138,6 +169,11 @@ python langchain_demo_04/01_agent短期记忆.py
 - **错误处理**：`ToolStrategy`、自定义错误处理函数、工具异常兜底
 - **流式输出**：`values` / `updates` / `messages` / `custom` / `tasks` / `debug` / `checkpoints` 模式
 - **短期记忆**：`thread_id` 线程隔离、`InMemorySaver` / MySQL checkpointer、自定义状态、工具读写记忆
+- **中间件**：`@before_model` / `after_model` 操作短期记忆、state 与 context 区别、缓存
+- **上下文管理**：`TrimMessages` 消息截断、`DeleteMessages` 消息删除、`SummarizeMessages` 消息摘要、自定义策略
+- **长期记忆**：内存 / 数据库存储、工具中读写长期记忆、电商客服助手综合案例
+- **人机协同 HITL**：`HumanInTheLoopMiddleware`、`interrupt()` / `Command(resume=...)`、
+  approve / reject / edit / respond 四种决策、批量决策、流式处理、动态审批条件的自定义 HITL
 
 ---
 
