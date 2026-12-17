@@ -49,19 +49,18 @@ def query_order(order_id: str) -> str:
 @tool
 def process_refund(order_id: str, order_status: str) -> str:
     """
-    执行订单退款操作
+    执行订单退款操作, 且更新订单状态
     Args:
         order_id: 订单Id  如 ORD001
-        order_status: 订单状态 如["已发货", "待发货", "已收货", "待收货", "已取消", "已退款"]
+        order_status: 新订单状态 如["已发货", "待发货", "已收货", "待收货", "已取消", "已退款"]
 
     Returns:
 
     """
+    print(f"order_status 输出======>{order_status}")
     order = ORDER_DATABASE.get(order_id, "未找到该订单")
     if not order:
         return f"{order_id} 这个订单不存在"
-    if order["status"] != order_status:
-        return f"订单{order_id}当前状态{order['status']}，不能执行重复操作"
     order["status"] = order_status
     return f"订单{order_id}信息:{json.dumps(order, ensure_ascii=False)}"
 
@@ -163,11 +162,11 @@ def handle_interrupts(result, agent, config):
                     reason = "用户未提供拒绝原因, 且当前操作被人工拒绝"
                 decisions.append({"type": "reject", "message": reason})
                 print(f"  已拒绝, 原因: {reason}")
-            elif decision == "responed":
+            elif decision == "respond":
                 reply = input(f" 请输入回复内容:").strip()
                 if not reply:
                     reply = "已确认,没有补充信息"
-                decisions.append({"type": "responed", "messages": reply})
+                decisions.append({"type": "respond", "message": reply})
                 print(f"  已跳过, 直接返回人工回复:{reply}")
 
         print(f"\n 人工处理提交,决策列表==>, {decisions}")
