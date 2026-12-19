@@ -70,7 +70,7 @@ def content_output_review(state: AgentState, runtime: Runtime) -> dict[str, Any]
 
     if "不安全" in  review_result.content:
         print("[内容审核模型输出未通过安全标准,已替换]")
-        last_message.content = "抱歉,我无法生成该回复,请换一个话题或者重新描述你的问题"
+        last_message.content = "抱歉,我无法回答这个问题,请换一个话题或者重新描述你的问题"
     return None
 
 agent = create_agent(
