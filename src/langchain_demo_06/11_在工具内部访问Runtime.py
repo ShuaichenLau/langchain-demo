@@ -85,3 +85,8 @@ result = agent.invoke({"messages": [{
 
 print(f"result输出 {result}")
 print(f"result最终回复 {result["messages"][-1].content}")
+
+
+# 1.代码中在工具中"runtime.context"获取Context配置, 通过"runtime.store"获取长期记忆
+# 2.ToolRuntime[Context]的泛型参数Context对应了create_agent中context_schema声明的类型,这使得类型检查器(如mypy/pytight)能够在开发阶段就捕获潜在的类型错误
+
