@@ -75,11 +75,14 @@ def human_in_the_loop(state: AgentState, runtime: Runtime) -> dict | None:
 
     """
     # print("state: ",state)
+    # 取出消息列表里的最后一条；没有消息或列表为空时取 None
     last_message = state["messages"][-1] if state.get("messages") else None
+
+    # 没有消息，或者它不是带 tool_calls 的消息（如用户消息/工具结果），
+    # 说明轮不到我管，直接放行（返回 None = 不修改状态）
     if not last_message or not hasattr(last_message, "tool_calls"):
         return None
 
-    # todo 需要分析语法含义
     for tool_call in last_message.tool_calls:
         if tool_call["name"] != "process_refund":
             continue  # 只关心退款操作

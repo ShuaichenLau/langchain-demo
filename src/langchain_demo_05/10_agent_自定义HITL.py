@@ -72,7 +72,7 @@ def human_in_the_loop(state: AgentState, runtime: Runtime) -> dict | None:
     if not last_message or not hasattr(last_message, "tool_calls"):
         return None
 
-    # todo 需要分析语法含义
+    # 需要分析语法含义
     for tool_call in last_message.tool_calls:
         if tool_call["name"] != "process_refund":
             continue  # 只关心退款操作

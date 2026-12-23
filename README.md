@@ -3,7 +3,7 @@
 一个用于学习 **Python 基础** 与 **LangChain / LangGraph Agent 开发** 的实践型代码仓库。
 所有示例都可以直接运行，按目录循序渐进：从 Python 语法、进阶特性（装饰器、协程、网络编程、多进程/多线程），
 到 LangChain 的模型调用、结构化输出、工具定义、Agent 构建、流式输出、记忆与上下文管理、
-人机协同（HITL）。
+人机协同（HITL）、安全护栏（Guardrails）。
 
 ---
 
@@ -26,10 +26,13 @@ src/
 │                        #   截断/删除/摘要/自定义策略、电商客服助手综合案例
 ├── langchain_demo_05/   # 人机协同 HITL：approve/reject/edit/respond 四种决策、
 │                        #   批量决策、流式处理、自定义 HITL（after_model + interrupt）
-└── mcp_demo_01/         # MCP（模型上下文协议）、Guardrails、Runtime 等章节学习笔记
+├── langchain_demo_06/   # 安全护栏 Guardrails：PII 处理策略（redact/mask/hash/block）、
+│                        #   人工审批中间件、Agent 执行前/执行后的自定义防护栏
+└── mcp_demo_01/         # MCP（模型上下文协议）章节学习笔记与课程笔记链接
 ```
 
-每个 `langchain_demo_0X` 目录下都附有对应的 `readme.md`，记录了该阶段的知识点与学习笔记。
+多数 `langchain_demo_0X` 目录下附有对应的 `readme`（学习笔记），`mcp_demo_01` 记录了后续
+MCP / Runtime 等章节的课程笔记链接。
 
 ---
 
@@ -45,7 +48,8 @@ src/
 | 6 | `langchain_demo_03` | `ainvoke` 异步、`stream` 流式输出与多种 stream mode |
 | 7 | `langchain_demo_04` | 短期记忆（checkpointer）、内存 / MySQL 持久化、中间件读写记忆、state 与 context 区别、超长上下文处理（截断/删除/摘要/自定义策略）、长期记忆 |
 | 8 | `langchain_demo_05` | 人机协同 HITL：中断/恢复、四种决策类型、批量决策、流式处理、自定义 HITL |
-| 9 | `mcp_demo_01` | MCP 模型上下文协议、Guardrails 安全护栏、Runtime 与 Agent 上下文（学习笔记） |
+| 9 | `langchain_demo_06` | 安全护栏 Guardrails：PII 处理策略（redact/mask/hash/block）、人工审批中间件、Agent 执行前/后的自定义防护栏 |
+| - | `mcp_demo_01` | MCP 模型上下文协议、Runtime 运行时与 Agent 上下文（章节笔记链接） |
 
 ---
 
@@ -154,6 +158,10 @@ python langchain_demo_04/16_agent使用内存存储长期记忆.py
 # 人机协同 HITL
 python langchain_demo_05/01_agent_人机协同.py
 python langchain_demo_05/10_agent_自定义HITL.py
+
+# 安全护栏 Guardrails
+python langchain_demo_06/02_Guardrails_redact策略.py
+python langchain_demo_06/08_Guardrails_Agent执行后的防护栏.py
 ```
 
 部分示例包含网络请求或数据库访问，运行前请确认网络可用、数据库已启动。
@@ -174,6 +182,8 @@ python langchain_demo_05/10_agent_自定义HITL.py
 - **长期记忆**：内存 / 数据库存储、工具中读写长期记忆、电商客服助手综合案例
 - **人机协同 HITL**：`HumanInTheLoopMiddleware`、`interrupt()` / `Command(resume=...)`、
   approve / reject / edit / respond 四种决策、批量决策、流式处理、动态审批条件的自定义 HITL
+- **安全护栏 Guardrails**：PII 检测与 `redact` / `mask` / `hash` / `block` 处理策略、
+  人工审批中间件、`before_agent` 输入防护栏、`after_agent` 模型驱动的输出二次审核
 
 ---
 

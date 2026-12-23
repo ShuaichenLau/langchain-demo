@@ -1,6 +1,7 @@
 from typing import Optional
 
 from langchain.agents import create_agent, AgentState
+from langchain_core.tools import tool
 from langgraph.checkpoint.memory import InMemorySaver
 
 from demo.out_resp import analyze_state
@@ -16,14 +17,25 @@ class BookingState(AgentState):
     date: Optional[str]
     passengers: Optional[int]
 
+@tool
+def get_current_time()->str:
+    """
+    获取当前系统时间
+    Returns:
+
+    """
+    import datetime
+    return datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
 
 agent = create_agent(
     model=deepseek_llm,
-    tools=[],
+    tools=[get_current_time],
     state_schema=BookingState,
     checkpointer=InMemorySaver(),
     system_prompt=(
         "你是订票助手。请把用户提供的信息补充到槽位中。"
+        "每次对话时要调用get_current_time工具获取当前时间."
         "槽位：origin 出发地、destination 目的地、date 日期、passengers 人数。"
         "每次回答前，先说明当前已收集的槽位和还缺什么。"
     ),
@@ -40,7 +52,7 @@ resp = agent.invoke({"messages": [{"role": "user", "content": "去上海"}],
               "destination": "上海"}, config=config)
 
 # 第 3 轮：说日期和人数
-# todo 需要通过MCP获取当前系统时间
+# 需要通过python datetime获取当前系统时间
 resp = agent.invoke({"messages": [{"role": "user", "content": "下周三，两个人"}],
               "date": "下周三", "passengers": 2}, config=config)
 

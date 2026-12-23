@@ -45,6 +45,8 @@ def query_order(order_id: str) -> str:
 
     return f"订单{order_id}信息:{json.dumps(order, ensure_ascii=False)}"
 
+# 当内置守卫无法满足特定业务需求时，LangChain 允许你通过自定义 Middleware 来编写自己的 Guardrails。
+# 自定义 Middleware 可以挂载在 Agent 执行的之前或之后两个节点上，分别对应输入验证和输出校验。
 
 @tool
 def process_refund(order_id: str, order_status: str) -> str:
