@@ -1,0 +1,83 @@
+"""
+agent端代码编写  使用MCP Server工具
+包含stdio http两种通信方式
+"""
+
+from langchain.agents import create_agent
+from langchain_core.tools import tool
+from langchain_mcp_adapters.client import MultiServerMCPClient
+import requests
+
+from langchain_demo.my_llm import deepseek_llm
+
+
+@tool("get_weather")
+async def get_weather(location: str) -> str:
+    """获取指定城市的实时天气信息。"""
+    try:
+        resp = requests.get(
+            f"https://wttr.in/{location}",
+            params={"format": "j1", "lang": "zh"},
+            timeout=10,
+            headers={"User-Agent": "curl/8.0"},   # wttr.in 对 UA 敏感，必须带
+        )
+        resp.raise_for_status()
+        data = resp.json()
+    except Exception as e:
+        return f"查询{location}天气失败：{e}"
+
+    cur = data["current_condition"][0]
+    desc = cur["lang_zh"][0]["value"] if cur.get("lang_zh") else cur["weatherDesc"][0]["value"]
+    return (
+        f"{location}当前天气：{desc}，"
+        f"气温 {cur['temp_C']}°C（体感 {cur['FeelsLikeC']}°C），"
+        f"湿度 {cur['humidity']}%，"
+        f"风速 {cur['windspeedKmph']} km/h，"
+        f"能见度 {cur['visibility']} km。")
+
+
+async def main():
+    # 创建MCP client客户端,配置多个MCP server 信息
+    client = MultiServerMCPClient(
+        {
+            "computer_server": {
+                "transport": "stdio",
+                "command": "C:\\Program Files\\Argus\\argus.exe",  # 当前环境的 python，跨机器自动正确
+                "args": [
+                    "--mcp"
+                ],
+                "env": {
+                    "PYTHONIOENCODING": "utf-8",
+                }
+            },
+        }
+    )
+    # 从多个Server中加载工具, 通过get_tools()方法将工具转化成langchian的工具格式
+    tools = await client.get_tools()
+
+    agent = create_agent(
+        model=deepseek_llm,
+        # mcptools + langchian tooks
+        tools=[*tools,get_weather],
+    )
+
+    pc_stats_resp = await agent.ainvoke(
+        {"messages": [
+            {
+                "role": "user",
+                "content": "电脑状态如何?有什么运行异常好和内存占用异常吗?"
+                           "然后帮我查询一下北京通州的天气."
+            }
+        ]}
+    )
+
+    print(f"pc_stats_resp输出: {pc_stats_resp}")
+    print(f"====================================================")
+
+    print(f"电脑状态是:{pc_stats_resp['messages'][-1].content}")
+
+
+if __name__ == '__main__':
+    import asyncio
+
+    asyncio.run(main())
