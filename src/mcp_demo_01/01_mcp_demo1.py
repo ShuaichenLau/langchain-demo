@@ -21,6 +21,7 @@ async def main():
             "my_math_server": {
                 "transport": "stdio",
                 "command": sys.executable,  # 当前环境的 python，跨机器自动正确
+                #"args": ["D:/PyCharmSpace/LangChainV1.2Project/08_mcp/quick_start/math_server.py"],# MCP Server 脚本的绝对路径
                 "args": [str(BASE_DIR / "01_mcp_math_server.py")],  # 必须是 list！
                 "env": {
                     "PYTHONIOENCODING": "utf-8",
@@ -33,9 +34,7 @@ async def main():
             "computer_server": {
                 "transport": "stdio",
                 "command": "C:\\Program Files\\Argus\\argus.exe",  # 当前环境的 python，跨机器自动正确
-                "args": [
-                    "--mcp"
-                ],
+                "args": ["--mcp"],
                 "env": {
                     "PYTHONIOENCODING": "utf-8",
                 }
