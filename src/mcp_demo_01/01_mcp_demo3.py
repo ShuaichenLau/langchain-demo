@@ -3,17 +3,19 @@ agent端代码编写  使用MCP Server工具
 包含stdio http两种通信方式
 """
 
+import requests
 from langchain.agents import create_agent
 from langchain_core.tools import tool
 from langchain_mcp_adapters.client import MultiServerMCPClient
-import requests
 
-from langchain_demo.my_llm import deepseek_llm
+from langchain_demo.env_utils import AMAP_KEY
+from langchain_demo.my_llm import zenmux_gemini_llm
 
 
 @tool("get_weather")
 async def get_weather(location: str) -> str:
     """获取指定城市的实时天气信息。"""
+    print(f"location 参数是 {location}")
     try:
         resp = requests.get(
             f"https://wttr.in/{location}",
@@ -50,13 +52,23 @@ async def main():
                     "PYTHONIOENCODING": "utf-8",
                 }
             },
+            "qianyu-mcp-public": {
+                "transport": "http",
+                "url": "https://aicloud.amap.com/rest/api/qianyu/mcp",
+                # "type": "http",
+                "headers": {
+                    "key": AMAP_KEY,
+                    "X-Qianyu-Channel": "DATAAPI_MCP"
+                }
+            }
         }
     )
     # 从多个Server中加载工具, 通过get_tools()方法将工具转化成langchian的工具格式
     tools = await client.get_tools()
 
     agent = create_agent(
-        model=deepseek_llm,
+        # model=deepseek_llm,
+        model=zenmux_gemini_llm,
         # mcptools + langchian tooks
         tools=[*tools,get_weather],
     )
@@ -66,7 +78,7 @@ async def main():
             {
                 "role": "user",
                 "content": "电脑状态如何?有什么运行异常好和内存占用异常吗?"
-                           "然后帮我查询一下北京通州的天气."
+                           "然后帮我查询一下当前IP定位的天气."
             }
         ]}
     )
