@@ -2,7 +2,7 @@
 agent端代码编写  使用MCP Server工具
 包含stdio http两种通信方式
 """
-
+import httpx
 import requests
 from langchain.agents import create_agent
 from langchain_core.tools import tool
@@ -11,6 +11,13 @@ from langchain_mcp_adapters.client import MultiServerMCPClient
 from langchain_demo.env_utils import AMAP_KEY
 from langchain_demo.my_llm import zenmux_gemini_llm
 
+
+@tool("get_my_public_ip")
+async def get_my_public_ip() -> str:
+    """获取本机当前的公网 IP（IPv4）。在需要做 IP 归属地/天气定位前先调用它。"""
+    async with httpx.AsyncClient(timeout=10) as c:
+        r = await c.get("https://api.ipify.org?format=json")
+        return r.json()["ip"]
 
 @tool("get_weather")
 async def get_weather(location: str) -> str:
@@ -65,12 +72,15 @@ async def main():
     )
     # 从多个Server中加载工具, 通过get_tools()方法将工具转化成langchian的工具格式
     tools = await client.get_tools()
+    print(f"共 {len(tools)} 个工具")
+    for t in tools:
+        print(" -", t.name, "|", (t.description or "").split("\n")[0][:100])
 
     agent = create_agent(
         # model=deepseek_llm,
         model=zenmux_gemini_llm,
         # mcptools + langchian tooks
-        tools=[*tools,get_weather],
+        tools=[*tools,get_weather,get_my_public_ip],
     )
 
     pc_stats_resp = await agent.ainvoke(
@@ -78,7 +88,8 @@ async def main():
             {
                 "role": "user",
                 "content": "电脑状态如何?有什么运行异常好和内存占用异常吗?"
-                           "然后帮我查询一下当前IP定位的天气."
+                           "帮我查询一下当前IP是什么?"
+                           "然后帮我查询一下北京通州的天气."
             }
         ]}
     )
@@ -88,8 +99,6 @@ async def main():
 
     print(f"电脑状态是:{pc_stats_resp['messages'][-1].content}")
 
-
 if __name__ == '__main__':
     import asyncio
-
     asyncio.run(main())
