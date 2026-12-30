@@ -55,5 +55,6 @@ if __name__ == '__main__':
         transport="http",
         host="0.0.0.0",
         port=18081,
+        log_level="DEBUG",
         # debug=True
     )
